@@ -15,6 +15,7 @@ import { testDependencies } from "../helpers/dependencies.js"
 import { createApp } from "../../src/app.js"
 import { getTestDatabaseUrl } from "../../scripts/test-database.mjs"
 import type { User } from "dav-js"
+import { GraphQLInt, GraphQLNonNull, GraphQLObjectType } from "graphql"
 
 const redis = testRedis()
 const prisma = createPrismaClient(getTestDatabaseUrl())
@@ -65,6 +66,32 @@ describe("public Redis cache", () => {
 		const [key] = await keys()
 		expect(await redis.ttl(key)).toBeGreaterThan(86390)
 		expect(await redis.ttl(key)).toBeLessThanOrEqual(86400)
+	})
+	it.each([
+		["a field of a VLB type", { parentType: { name: "VlbItem" } }],
+		[
+			"a query returning VLB items",
+			{
+				returnType: new GraphQLNonNull(
+					new GraphQLObjectType({
+						name: "VlbItemList",
+						fields: { total: { type: GraphQLInt } }
+					})
+				)
+			}
+		]
+	])("lets %s expire after two hours", async (_, vlbInfo) => {
+		const resolver = vi.fn(async () => ({ caching: true, data: "vlb" }))
+		await cachingResolver(
+			null,
+			{},
+			context,
+			{ ...info, ...vlbInfo },
+			resolver
+		)
+		const [key] = await keys()
+		expect(await redis.ttl(key)).toBeGreaterThan(7190)
+		expect(await redis.ttl(key)).toBeLessThanOrEqual(7200)
 	})
 	it("normalizes argument order but distinguishes delimiter-like values", async () => {
 		const resolver = vi.fn(async () => ({ caching: true, data: "value" }))

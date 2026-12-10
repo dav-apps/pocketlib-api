@@ -1,10 +1,30 @@
 import { createHash, randomUUID } from "node:crypto"
 import { serialize, deserialize } from "node:v8"
+import { getNamedType, GraphQLOutputType } from "graphql"
 import type { ResolverContext, QueryResult } from "../types.js"
 
 const prefix = "pocketlib:cache:v2:"
 const revisionKey = `${prefix}revision`
 const ttl = 60 * 60 * 24
+// Crawlers read most VLB entries only once, so they expire sooner.
+const vlbTtl = 60 * 60 * 2
+const vlbReturnTypes = ["SearchResultList"]
+
+function cacheTtl(info: {
+	parentType?: { name: string }
+	returnType?: GraphQLOutputType
+}): number {
+	const parentType: string = info.parentType?.name ?? ""
+	const returnType: string = info.returnType
+		? getNamedType(info.returnType).name
+		: ""
+
+	return parentType.startsWith("Vlb") ||
+		returnType.startsWith("Vlb") ||
+		vlbReturnTypes.includes(returnType)
+		? vlbTtl
+		: ttl
+}
 
 function canonical(value: any): any {
 	if (Array.isArray(value)) return value.map(canonical)
@@ -92,7 +112,7 @@ export async function cachingResolver(
 			await context.redis.set(
 				key,
 				serialize(result.data).toString("base64"),
-				{ EX: ttl }
+				{ EX: cacheTtl(info) }
 			)
 		} catch {
 			/* The database result remains valid if caching fails. */
