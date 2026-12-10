@@ -13,16 +13,17 @@ import {
 	throwApiError,
 	getLastReleaseOfStoreBook,
 	getTableObjectFileCdnUrl,
-	downloadFile
+	downloadFile,
+	toCents
 } from "../utils.js"
 import { apiErrors } from "../errors.js"
 import { vlbItemTableId } from "../constants.js"
 import {
 	authenticate,
 	createPrintJobCostCalculation
-} from "../services/luluApiService.js"
-import { getProduct } from "../services/vlbApiService.js"
-import { check, upload, getFileLink } from "../services/fileService.js"
+} from "../utils/luluApi.js"
+import { getProduct } from "../utils/vlbApi.js"
+import { check, upload, getFileLink } from "../utils/files.js"
 
 export async function createCheckoutSessionForStoreBook(
 	parent: any,
@@ -306,16 +307,4 @@ export async function createCheckoutSessionForVlbItem(
 	} else {
 		return { url: createCheckoutSessionResponse.url }
 	}
-}
-
-function toCents(amount: number | string): number {
-	if (amount == null || (typeof amount === "string" && amount.trim() === "")) {
-		throwApiError(apiErrors.unexpectedError)
-	}
-	const value = Number(amount)
-	const cents = Math.round(value * 100)
-	if (!Number.isFinite(value) || value < 0 || !Number.isSafeInteger(cents)) {
-		throwApiError(apiErrors.unexpectedError)
-	}
-	return cents
 }

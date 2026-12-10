@@ -1,5 +1,5 @@
 import { Auth, OrdersController, OrderResource } from "dav-js"
-import { getProducts } from "../services/vlbApiService.js"
+import { getProducts } from "../utils/vlbApi.js"
 import OrderSentEmail from "../emails/orderSent.js"
 import {
 	ResolverContext,
@@ -16,7 +16,7 @@ import {
 } from "../utils.js"
 import { apiErrors } from "../errors.js"
 import { admins, noReplyEmailAddress } from "../constants.js"
-import { validateDhlTrackingCode } from "../services/validationService.js"
+import { validateDhlTrackingCode } from "../utils/validation.js"
 
 export async function search(
 	parent: any,

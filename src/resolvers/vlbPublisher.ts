@@ -1,5 +1,5 @@
 import { QueryResult, ResolverContext, VlbPublisher } from "../types.js"
-import { getPublisher } from "../services/vlbApiService.js"
+import { getPublisher } from "../utils/vlbApi.js"
 
 export async function retrieveVlbPublisher(
 	parent: any,

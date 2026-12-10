@@ -1,6 +1,6 @@
 import { VlbCollection, VlbItem } from "../generated/prisma/client.js"
 import validator from "validator"
-import { getCollection } from "../services/vlbApiService.js"
+import { getCollection } from "../utils/vlbApi.js"
 import { List, QueryResult, ResolverContext } from "../types.js"
 import {
 	randomNumber,

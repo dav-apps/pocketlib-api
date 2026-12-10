@@ -4,7 +4,7 @@ import {
 	StoreBookCollectionName
 } from "../generated/prisma/client.js"
 import { ResolverContext, QueryResult, List, StoreBook } from "../types.js"
-import { loadStoreBookData } from "../utils.js"
+import { loadStoreBooksData } from "../utils.js"
 
 export async function retrieveStoreBookCollection(
 	parent: any,
@@ -123,9 +123,7 @@ export async function storeBooks(
 		skip
 	})) as StoreBook[]
 
-	for (let storeBook of items) {
-		await loadStoreBookData(context.prisma, storeBook)
-	}
+	await loadStoreBooksData(context, items)
 
 	return {
 		caching: true,

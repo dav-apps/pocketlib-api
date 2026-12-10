@@ -9,10 +9,7 @@ import {
 	vi
 } from "vitest"
 import { createPrismaClient } from "../../src/prisma.js"
-import {
-	cachingResolver,
-	invalidateCache
-} from "../../src/services/cachingService.js"
+import { cachingResolver, invalidateCache } from "../../src/utils/caching.js"
 import { testRedis, clearTestCache } from "../helpers/redis.js"
 import { testDependencies } from "../helpers/dependencies.js"
 import { createApp } from "../../src/app.js"
@@ -164,8 +161,31 @@ describe("public Redis cache", () => {
 		const resolver = vi.fn(async () => ({ caching: true, data: "fresh" }))
 		await cachingResolver(null, {}, context, info, resolver)
 		await invalidateCache(redis)
-		await cachingResolver(null, {}, context, info, resolver)
+		// Each request has its own context, which reads the revision once.
+		await cachingResolver(null, {}, { ...context }, info, resolver)
 		expect(resolver).toHaveBeenCalledTimes(2)
+	})
+	it("reads the revision once per request", async () => {
+		await invalidateCache(redis)
+		const requestContext = { ...context }
+		const get = vi.spyOn(redis, "get")
+		const resolver = vi.fn(async () => ({ caching: true, data: "fresh" }))
+		await Promise.all(
+			["a", "b", "c"].map(field =>
+				cachingResolver(
+					null,
+					{},
+					requestContext,
+					{ ...info, fieldName: field },
+					resolver
+				)
+			)
+		)
+		const revisionReads = get.mock.calls.filter(([key]) =>
+			String(key).endsWith("revision")
+		)
+		get.mockRestore()
+		expect(revisionReads).toHaveLength(1)
 	})
 	it("falls back when an entry is corrupt or Redis is unavailable", async () => {
 		const resolver = vi.fn(async () => ({ caching: true, data: "fresh" }))

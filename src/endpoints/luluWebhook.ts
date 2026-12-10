@@ -3,7 +3,7 @@ import cors from "cors"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { Auth, OrdersController, OrderResource, OrderStatus } from "dav-js"
 import type { AppDependencies } from "../appDependencies.js"
-import { withWebhookLock } from "../services/webhookService.js"
+import { withWebhookLock } from "../utils/webhooks.js"
 
 type Dependencies = Pick<AppDependencies, "prisma" | "luluWebhookSecret">
 

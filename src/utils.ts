@@ -35,7 +35,8 @@ import {
 	filenameRegex
 } from "./constants.js"
 import { apiErrors } from "./errors.js"
-import { getProduct } from "./services/vlbApiService.js"
+import { getProduct } from "./utils/vlbApi.js"
+import { getLoaders } from "./utils/loaders.js"
 
 export function throwApiError(error: ApiError) {
 	throw new GraphQLError(error.message, {
@@ -104,6 +105,53 @@ export async function loadStoreBookData(
 	storeBook.printPrice = release.printPrice
 	storeBook.isbn = release.isbn
 	storeBook.luluPrintableId = release.luluPrintableId
+}
+
+/** Applies limit and offset of a list field only when given, so the whole list stays the default */
+export function pagination(args: { limit?: number; offset?: number }) {
+	return {
+		take: args.limit != null && args.limit > 0 ? args.limit : undefined,
+		skip: args.offset != null && args.offset > 0 ? args.offset : undefined
+	}
+}
+
+/** Loads the data of the latest release into each store book with one query for all of them */
+export async function loadStoreBooksData(
+	context: { prisma: PrismaClient },
+	storeBooks: StoreBook[],
+	published: boolean = true
+) {
+	const loaders = getLoaders(context)
+	const loader = published ? loaders.publishedRelease : loaders.latestRelease
+	const releases = await Promise.all(
+		storeBooks.map(storeBook => loader.load(storeBook.id))
+	)
+
+	storeBooks.forEach((storeBook, i) => {
+		const release = releases[i]
+		if (release == null) return
+
+		storeBook.title = release.title
+		storeBook.description = release.description
+		storeBook.price = release.price
+		storeBook.printPrice = release.printPrice
+		storeBook.isbn = release.isbn
+		storeBook.luluPrintableId = release.luluPrintableId
+	})
+}
+
+/** The release a field of the store book shows: the published one, except for its owner */
+export function loadVisibleReleaseOfStoreBook(
+	context: { prisma: PrismaClient; user?: User },
+	storeBook: StoreBook
+): Promise<StoreBookRelease> {
+	const loaders = getLoaders(context)
+	const isOwner =
+		context.user != null && BigInt(context.user.Id) == storeBook.userId
+
+	return isOwner
+		? loaders.latestRelease.load(storeBook.id)
+		: loaders.publishedRelease.load(storeBook.id)
 }
 
 export async function getLastReleaseOfStoreBook(
@@ -377,12 +425,13 @@ export function getVlbItemCoverUrl(mvbId: string): string {
 
 export async function loadVlbItem(
 	prisma: PrismaClient,
-	vlbItem: VlbItemModel
+	vlbItem: VlbItemModel,
+	fetchProduct: typeof getProduct = getProduct
 ): Promise<VlbItem> {
 	if (vlbItem == null) return null
 
 	// Get the full item from the API
-	let item = await getProduct(vlbItem.mvbId)
+	let item = await fetchProduct(vlbItem.mvbId)
 	if (item == null) return null
 
 	let identifier = item.identifiers.find(i => i.productIdentifierType == "15")
@@ -427,7 +476,8 @@ export async function loadVlbItem(
 
 export async function findVlbItemByVlbGetProductsResponseDataItem(
 	prisma: PrismaClient,
-	item: VlbGetProductsResponseDataItem
+	item: VlbGetProductsResponseDataItem,
+	fetchProduct: typeof getProduct = getProduct
 ): Promise<VlbItem> {
 	if (item == null) return null
 
@@ -446,7 +496,7 @@ export async function findVlbItemByVlbGetProductsResponseDataItem(
 
 	if (vlbItem == null) {
 		// Get the entire item data to create the VlbItem in the database
-		let productItem = await getProduct(item.productId)
+		let productItem = await fetchProduct(item.productId)
 
 		if (productItem != null) {
 			// Create the VlbItem
@@ -490,6 +540,29 @@ export async function findVlbItemByVlbGetProductsResponseDataItem(
 				: null,
 		collections: null
 	}
+}
+
+/** Fetches VLB products through the request's loader, so each one is fetched once */
+export function vlbProductFetcher(context: { prisma: PrismaClient }) {
+	const loader = getLoaders(context).vlbProduct
+	return (mvbId: string) => loader.load(mvbId)
+}
+
+export function findVlbItems(
+	context: { prisma: PrismaClient },
+	products: VlbGetProductsResponseDataItem[]
+): Promise<VlbItem[]> {
+	const fetchProduct = vlbProductFetcher(context)
+
+	return Promise.all(
+		products.map(product =>
+			findVlbItemByVlbGetProductsResponseDataItem(
+				context.prisma,
+				product,
+				fetchProduct
+			)
+		)
+	)
 }
 
 export async function findVlbItemByVlbGetCollectionResponseDataItem(
@@ -612,4 +685,17 @@ export function vlbLanguageToLanguage(vlbLanguage: string) {
 	}
 
 	return null
+}
+
+/** Converts an amount in euros to cents and rejects invalid amounts */
+export function toCents(amount: number | string): number {
+	if (amount == null || (typeof amount === "string" && amount.trim() === "")) {
+		throwApiError(apiErrors.unexpectedError)
+	}
+	const value = Number(amount)
+	const cents = Math.round(value * 100)
+	if (!Number.isFinite(value) || value < 0 || !Number.isSafeInteger(cents)) {
+		throwApiError(apiErrors.unexpectedError)
+	}
+	return cents
 }

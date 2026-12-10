@@ -29,7 +29,7 @@ import {
 	validateFirstNameLength,
 	validateLastNameLength,
 	validateWebsiteUrl
-} from "../services/validationService.js"
+} from "../utils/validation.js"
 
 export async function retrieveAuthor(
 	parent: any,
@@ -121,12 +121,13 @@ export async function listAuthors(
 			}
 		}
 
-		for (let i of indices) {
-			items.push(await context.prisma.author.findFirst({ skip: i }))
-		}
+		items = await Promise.all(
+			indices.map(i => context.prisma.author.findFirst({ skip: i }))
+		)
 
+		// A cached result would show the same "random" authors for a day
 		return {
-			caching: true,
+			caching: false,
 			data: {
 				total,
 				items

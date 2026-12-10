@@ -5,7 +5,7 @@ import {
 	StoreBookPrintFile,
 	Category
 } from "../generated/prisma/client.js"
-import { withPdfDocument } from "../services/pdfService.js"
+import { withPdfDocument } from "../utils/pdf.js"
 import { ResolverContext, QueryResult, List, StoreBookCover } from "../types.js"
 import {
 	throwApiError,
@@ -22,7 +22,7 @@ import {
 	validateStoreBookPrintFilePages,
 	validateStoreBookPrintCoverPageSize,
 	validateStoreBookPrintFilePageSize
-} from "../services/validationService.js"
+} from "../utils/validation.js"
 
 export async function retrieveStoreBookRelease(
 	parent: any,

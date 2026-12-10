@@ -15,9 +15,9 @@ import {
 	Plan,
 	type User
 } from "dav-js"
-import * as lulu from "../../src/services/luluApiService.js"
-import * as vlb from "../../src/services/vlbApiService.js"
-import * as files from "../../src/services/fileService.js"
+import * as lulu from "../../src/utils/luluApi.js"
+import * as vlb from "../../src/utils/vlbApi.js"
+import * as files from "../../src/utils/files.js"
 import { createApp } from "../../src/app.js"
 import { testDependencies } from "../helpers/dependencies.js"
 import { clearBooks, seedBook } from "../helpers/books.js"
@@ -36,12 +36,12 @@ vi.mock("dav-js", async importOriginal => {
 		}
 	}
 })
-vi.mock("../../src/services/luluApiService.js", () => ({
+vi.mock("../../src/utils/luluApi.js", () => ({
 	authenticate: vi.fn(),
 	createPrintJobCostCalculation: vi.fn()
 }))
-vi.mock("../../src/services/vlbApiService.js", () => ({ getProduct: vi.fn() }))
-vi.mock("../../src/services/fileService.js", () => ({
+vi.mock("../../src/utils/vlbApi.js", () => ({ getProduct: vi.fn() }))
+vi.mock("../../src/utils/files.js", () => ({
 	check: vi.fn(),
 	upload: vi.fn(),
 	getFileLink: (key: string) => `https://files.example.test/${key}`

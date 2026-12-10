@@ -1,6 +1,5 @@
 import {
 	Prisma,
-	PrismaClient,
 	Author,
 	StoreBookRelease,
 	StoreBookCollection,
@@ -29,6 +28,9 @@ import {
 	throwApiError,
 	throwValidationError,
 	loadStoreBookData,
+	loadStoreBooksData,
+	loadVisibleReleaseOfStoreBook,
+	pagination,
 	getLastReleaseOfStoreBook,
 	createNewStoreBookRelease,
 	getTableObjectFileCdnUrl,
@@ -36,6 +38,11 @@ import {
 	stringToSlug
 } from "../utils.js"
 import { apiErrors, validationErrors } from "../errors.js"
+import {
+	checkPropertiesForPublishing,
+	getCategoryIds
+} from "../utils/storeBooks.js"
+import { getLoaders } from "../utils/loaders.js"
 import { appId, admins, storeBookTableId } from "../constants.js"
 import {
 	validateTitleLength,
@@ -46,7 +53,7 @@ import {
 	validatePrintPrice,
 	validateIsbn,
 	validateStatus
-} from "../services/validationService.js"
+} from "../utils/validation.js"
 
 export async function retrieveStoreBook(
 	parent: any,
@@ -190,8 +197,7 @@ export async function listStoreBooks(
 		])) as [number, StoreBook[]]
 	}
 
-	for (const book of items)
-		await loadStoreBookData(context.prisma, book, !inReview)
+	await loadStoreBooksData(context, items, !inReview)
 
 	return { caching: !inReview && !args.random, data: { total, items } }
 }
@@ -768,26 +774,20 @@ export async function cover(
 	args: any,
 	context: ResolverContext
 ): Promise<QueryResult<StoreBookCover>> {
-	let release = await getLastReleaseOfStoreBook(
-		context.prisma,
-		storeBook.id,
-		context.user == null || BigInt(context.user.Id) != storeBook.userId
-	)
+	const release = await loadVisibleReleaseOfStoreBook(context, storeBook)
 
-	if (release.coverId == null) {
+	if (release?.coverId == null) {
 		return {
 			caching: false,
 			data: null
 		}
 	}
 
-	let cover = await context.prisma.storeBookCover.findFirst({
-		where: { id: release.coverId }
-	})
+	const cover = await getLoaders(context).storeBookCover.load(release.coverId)
 
 	return {
 		caching: true,
-		data: {
+		data: cover && {
 			...cover,
 			url: getTableObjectFileCdnUrl(cover.uuid)
 		}
@@ -799,13 +799,9 @@ export async function file(
 	args: any,
 	context: ResolverContext
 ): Promise<QueryResult<StoreBookFile>> {
-	let release = await getLastReleaseOfStoreBook(
-		context.prisma,
-		storeBook.id,
-		context.user == null || BigInt(context.user.Id) != storeBook.userId
-	)
+	const release = await loadVisibleReleaseOfStoreBook(context, storeBook)
 
-	if (release.fileId == null) {
+	if (release?.fileId == null) {
 		return {
 			caching: false,
 			data: null
@@ -814,9 +810,7 @@ export async function file(
 
 	return {
 		caching: true,
-		data: await context.prisma.storeBookFile.findFirst({
-			where: { id: release.fileId }
-		})
+		data: await getLoaders(context).storeBookFile.load(release.fileId)
 	}
 }
 
@@ -825,13 +819,9 @@ export async function printCover(
 	args: any,
 	context: ResolverContext
 ): Promise<QueryResult<StoreBookPrintCover>> {
-	let release = await getLastReleaseOfStoreBook(
-		context.prisma,
-		storeBook.id,
-		context.user == null || BigInt(context.user.Id) != storeBook.userId
-	)
+	const release = await loadVisibleReleaseOfStoreBook(context, storeBook)
 
-	if (release.printCoverId == null) {
+	if (release?.printCoverId == null) {
 		return {
 			caching: false,
 			data: null
@@ -840,9 +830,9 @@ export async function printCover(
 
 	return {
 		caching: true,
-		data: await context.prisma.storeBookPrintCover.findFirst({
-			where: { id: release.printCoverId }
-		})
+		data: await getLoaders(context).storeBookPrintCover.load(
+			release.printCoverId
+		)
 	}
 }
 
@@ -851,13 +841,9 @@ export async function printFile(
 	args: any,
 	context: ResolverContext
 ): Promise<QueryResult<StoreBookPrintFile>> {
-	let release = await getLastReleaseOfStoreBook(
-		context.prisma,
-		storeBook.id,
-		context.user == null || BigInt(context.user.Id) != storeBook.userId
-	)
+	const release = await loadVisibleReleaseOfStoreBook(context, storeBook)
 
-	if (release.printFileId == null) {
+	if (release?.printFileId == null) {
 		return {
 			caching: false,
 			data: null
@@ -866,9 +852,9 @@ export async function printFile(
 
 	return {
 		caching: true,
-		data: await context.prisma.storeBookPrintFile.findFirst({
-			where: { id: release.printFileId }
-		})
+		data: await getLoaders(context).storeBookPrintFile.load(
+			release.printFileId
+		)
 	}
 }
 
@@ -877,18 +863,24 @@ export async function categories(
 	args: { limit?: number; offset?: number },
 	context: ResolverContext
 ): Promise<QueryResult<List<Category>>> {
-	let take = args.limit || 10
-	if (take <= 0) take = 10
+	const release = await loadVisibleReleaseOfStoreBook(context, storeBook)
 
-	let skip = args.offset || 0
-	if (skip < 0) skip = 0
+	if (release == null) {
+		return {
+			caching: true,
+			data: { total: 0, items: [] }
+		}
+	}
 
-	let release = await getLastReleaseOfStoreBook(context.prisma, storeBook.id)
-	let where = { releases: { some: { id: release.id } } }
+	const where = { releases: { some: { id: release.id } } }
 
-	let [total, items] = await context.prisma.$transaction([
+	const [total, items] = await context.prisma.$transaction([
 		context.prisma.category.count({ where }),
-		context.prisma.category.findMany({ where })
+		context.prisma.category.findMany({
+			where,
+			orderBy: { id: "asc" },
+			...pagination(args)
+		})
 	])
 
 	return {
@@ -905,17 +897,15 @@ export async function series(
 	args: { limit?: number; offset?: number },
 	context: ResolverContext
 ): Promise<QueryResult<List<StoreBookSeries>>> {
-	let take = args.limit || 10
-	if (take <= 0) take = 10
+	const where = { storeBooks: { some: { id: storeBook.id } } }
 
-	let skip = args.offset || 0
-	if (skip < 0) skip = 0
-
-	let where = { storeBooks: { some: { id: storeBook.id } } }
-
-	let [total, items] = await context.prisma.$transaction([
-		context.prisma.storeBookSeries.count(),
-		context.prisma.storeBookSeries.findMany({ where })
+	const [total, items] = await context.prisma.$transaction([
+		context.prisma.storeBookSeries.count({ where }),
+		context.prisma.storeBookSeries.findMany({
+			where,
+			orderBy: { id: "asc" },
+			...pagination(args)
+		})
 	])
 
 	return {
@@ -932,19 +922,14 @@ export async function releases(
 	args: { limit?: number; offset?: number },
 	context: ResolverContext
 ): Promise<QueryResult<List<StoreBookRelease>>> {
-	let take = args.limit || 10
-	if (take <= 0) take = 10
+	const where = { storeBookId: storeBook.id }
 
-	let skip = args.offset || 0
-	if (skip < 0) skip = 0
-
-	let where = { storeBookId: storeBook.id }
-
-	let [total, items] = await context.prisma.$transaction([
+	const [total, items] = await context.prisma.$transaction([
 		context.prisma.storeBookRelease.count({ where }),
 		context.prisma.storeBookRelease.findMany({
 			where,
-			orderBy: { publishedAt: "desc" }
+			orderBy: { publishedAt: "desc" },
+			...pagination(args)
 		})
 	])
 
@@ -1019,53 +1004,3 @@ export async function purchased(
 		retrieveTableObjectResponse.purchases.items.length > 0
 	)
 }
-
-//#region Helper functions
-function checkPropertiesForPublishing(storeBookRelease: StoreBookRelease) {
-	let errors = []
-
-	if (storeBookRelease.description == null) {
-		errors.push(validationErrors.cannotPublishStoreBookWithoutDescription)
-	}
-
-	if (storeBookRelease.coverId == null) {
-		errors.push(validationErrors.cannotPublishStoreBookWithoutCover)
-	}
-
-	if (storeBookRelease.fileId == null) {
-		errors.push(validationErrors.cannotPublishStoreBookWithoutFile)
-	}
-
-	if (
-		storeBookRelease.printCoverId == null ||
-		storeBookRelease.printFileId == null
-	) {
-		errors.push(
-			validationErrors.cannotPublishStoreBookWithIncompletePrintFiles
-		)
-	} else if (storeBookRelease.printPrice == 0) {
-		errors.push(validationErrors.cannotPublishStoreBookWithFreePrintBook)
-	}
-
-	throwValidationError(...errors)
-}
-
-async function getCategoryIds(
-	prisma: PrismaClient,
-	categoryKeys: string[]
-): Promise<bigint[]> {
-	let ids: bigint[] = []
-
-	for (let key of categoryKeys) {
-		let category = await prisma.category.findFirst({
-			where: { key }
-		})
-
-		if (category != null) {
-			ids.push(category.id)
-		}
-	}
-
-	return ids
-}
-//#endregion

@@ -1,18 +1,16 @@
-import { PrismaClient, Author, StoreBookSeries } from "../generated/prisma/client.js"
+import { Author, StoreBookSeries } from "../generated/prisma/client.js"
 import * as crypto from "crypto"
 import { ResolverContext, QueryResult, List, StoreBook } from "../types.js"
 import {
 	throwApiError,
 	throwValidationError,
-	loadStoreBookData,
+	loadStoreBooksData,
 	randomNumber
 } from "../utils.js"
 import { admins } from "../constants.js"
 import { apiErrors, validationErrors } from "../errors.js"
-import {
-	validateNameLength,
-	validateLanguage
-} from "../services/validationService.js"
+import { validateStoreBooksParam } from "../utils/storeBooks.js"
+import { validateNameLength, validateLanguage } from "../utils/validation.js"
 
 export async function retrieveStoreBookSeries(
 	parent: any,
@@ -271,9 +269,7 @@ export async function storeBooks(
 		skip
 	})) as StoreBook[]
 
-	for (let storeBook of items) {
-		await loadStoreBookData(context.prisma, storeBook)
-	}
+	await loadStoreBooksData(context, items)
 
 	return {
 		caching: true,
@@ -283,34 +279,3 @@ export async function storeBooks(
 		}
 	}
 }
-
-//#region Helper functions
-async function validateStoreBooksParam(
-	prisma: PrismaClient,
-	storeBooks: string[],
-	language: string
-): Promise<bigint[]> {
-	if (storeBooks == null) {
-		return []
-	}
-
-	let storeBookIds = []
-
-	for (let uuid of storeBooks) {
-		// Get the store book
-		let storeBook = await prisma.storeBook.findFirst({ where: { uuid } })
-
-		if (storeBook == null) {
-			throwApiError(apiErrors.storeBookDoesNotExist)
-		}
-
-		if (storeBook.language != language) {
-			throwApiError(apiErrors.storeBookLanguageNotMatching)
-		}
-
-		storeBookIds.push(storeBook.id)
-	}
-
-	return storeBookIds
-}
-//#endregion

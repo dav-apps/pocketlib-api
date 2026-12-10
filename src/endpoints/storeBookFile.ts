@@ -17,8 +17,8 @@ import {
 } from "../utils.js"
 import { storeBookFileTableId } from "../constants.js"
 import { apiErrors } from "../errors.js"
-import { validateEbookContentType } from "../services/validationService.js"
-import { invalidateCache } from "../services/cachingService.js"
+import { validateEbookContentType } from "../utils/validation.js"
+import { invalidateCache } from "../utils/caching.js"
 import type { AppDependencies } from "../appDependencies.js"
 
 export async function uploadStoreBookFile(

@@ -4,10 +4,7 @@ import { ResolverContext } from "../types.js"
 import { throwApiError, throwValidationError } from "../utils.js"
 import { apiErrors } from "../errors.js"
 import { admins } from "../constants.js"
-import {
-	validateBioLength,
-	validateLanguage
-} from "../services/validationService.js"
+import { validateBioLength, validateLanguage } from "../utils/validation.js"
 
 export async function setAuthorBio(
 	parent: any,

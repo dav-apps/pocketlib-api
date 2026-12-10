@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import * as validate from "../../src/services/validationService.js"
+import * as validate from "../../src/utils/validation.js"
 import { apiErrors, validationErrors as errors } from "../../src/errors.js"
 
 describe("text length boundaries", () => {

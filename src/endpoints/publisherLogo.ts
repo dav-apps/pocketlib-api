@@ -15,8 +15,8 @@ import {
 } from "../utils.js"
 import { apiErrors } from "../errors.js"
 import { admins, publisherLogoTableId } from "../constants.js"
-import { validateImageContentType } from "../services/validationService.js"
-import { invalidateCache } from "../services/cachingService.js"
+import { validateImageContentType } from "../utils/validation.js"
+import { invalidateCache } from "../utils/caching.js"
 import type { AppDependencies } from "../appDependencies.js"
 
 async function uploadPublisherLogo(

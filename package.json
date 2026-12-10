@@ -39,6 +39,7 @@
 		"blurhash": "^2.0.5",
 		"canvas": "^3.2.3",
 		"cors": "^2.8.6",
+		"dataloader": "^2.2.3",
 		"dav-js": "github:dav-apps/dav-js#v3.2.3",
 		"dotenv": "^17.4.2",
 		"express": "^5.2.1",

@@ -27,6 +27,26 @@ export async function invalidateCache(redis: ResolverContext["redis"]) {
 	}
 }
 
+// The revision only changes after a mutation, so a request reads it once for all its fields.
+const revisions = new WeakMap<object, Promise<string>>()
+
+function cacheRevision(context: ResolverContext): Promise<string> {
+	let revision = revisions.get(context)
+
+	if (revision == null) {
+		revision = (async () => {
+			const current = await context.redis.get(revisionKey)
+			if (current != null) return String(current)
+
+			await context.redis.set(revisionKey, randomUUID(), { NX: true })
+			return String(await context.redis.get(revisionKey))
+		})()
+		revisions.set(context, revision)
+	}
+
+	return revision
+}
+
 export async function cachingResolver(
 	parent: any,
 	args: any,
@@ -46,11 +66,7 @@ export async function cachingResolver(
 
 	let key: string
 	try {
-		let revision = await context.redis.get(revisionKey)
-		if (revision == null) {
-			await context.redis.set(revisionKey, randomUUID(), { NX: true })
-			revision = await context.redis.get(revisionKey)
-		}
+		const revision = await cacheRevision(context)
 		const identity = canonical({
 			type: info.parentType.name,
 			field: info.fieldName,

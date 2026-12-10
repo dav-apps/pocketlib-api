@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import nock from "nock"
 import https from "node:https"
 import { UsersController, type ShippingAddressResource } from "dav-js"
-import * as vlb from "../../src/services/vlbApiService.js"
-import * as lulu from "../../src/services/luluApiService.js"
-import * as files from "../../src/services/fileService.js"
+import * as vlb from "../../src/utils/vlbApi.js"
+import * as lulu from "../../src/utils/luluApi.js"
+import * as files from "../../src/utils/files.js"
 
 beforeEach(() => {
 	vi.stubEnv("VLB_METADATA_TOKEN", "test-vlb-token")

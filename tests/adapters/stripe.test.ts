@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 import Stripe from "stripe"
 import nock from "nock"
-import { getInvoiceUrl } from "../../src/services/stripeService.js"
+import { getInvoiceUrl } from "../../src/utils/stripe.js"
 
 // Nock's simulated TLS socket does not emit the secureConnect event awaited
 // by Stripe's Node transport. Keep the SDK and use its fetch transport here.

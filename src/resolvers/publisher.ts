@@ -17,7 +17,7 @@ import {
 	validateNameLength,
 	validateDescriptionLength,
 	validateWebsiteUrl
-} from "../services/validationService.js"
+} from "../utils/validation.js"
 
 export async function retrievePublisher(
 	parent: any,

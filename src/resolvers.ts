@@ -1,5 +1,5 @@
 import { ResolverContext } from "./types.js"
-import { cachingResolver } from "./services/cachingService.js"
+import { cachingResolver } from "./utils/caching.js"
 import * as publisherResolvers from "./resolvers/publisher.js"
 import * as authorResolvers from "./resolvers/author.js"
 import * as authorBioResolvers from "./resolvers/authorBio.js"

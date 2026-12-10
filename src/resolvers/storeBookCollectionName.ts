@@ -3,10 +3,7 @@ import * as crypto from "crypto"
 import { ResolverContext, QueryResult } from "../types.js"
 import { throwApiError, throwValidationError } from "../utils.js"
 import { apiErrors } from "../errors.js"
-import {
-	validateNameLength,
-	validateLanguage
-} from "../services/validationService.js"
+import { validateNameLength, validateLanguage } from "../utils/validation.js"
 
 export async function retrieveStoreBookCollectionName(
 	parent: any,

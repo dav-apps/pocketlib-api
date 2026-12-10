@@ -6,8 +6,13 @@ import {
 	StoreBookCover as StoreBookCoverModel,
 	VlbItem as VlbItemModel,
 	VlbAuthor,
-	VlbCollection
+	VlbCollection,
+	StoreBookRelease,
+	StoreBookFile,
+	StoreBookPrintCover,
+	StoreBookPrintFile
 } from "./generated/prisma/client.js"
+import type DataLoader from "dataloader"
 import { RedisClientType } from "redis"
 import { Resend } from "resend"
 import { User } from "dav-js"
@@ -193,3 +198,15 @@ export interface VlbGetCollectionResponseDataItem {
 	publisher: string
 }
 //#endregion
+
+export interface Loaders {
+	/** The latest published release of a store book, otherwise its latest release */
+	publishedRelease: DataLoader<bigint, StoreBookRelease>
+	/** The latest release of a store book, whatever its status */
+	latestRelease: DataLoader<bigint, StoreBookRelease>
+	storeBookCover: DataLoader<bigint, StoreBookCoverModel>
+	storeBookFile: DataLoader<bigint, StoreBookFile>
+	storeBookPrintCover: DataLoader<bigint, StoreBookPrintCover>
+	storeBookPrintFile: DataLoader<bigint, StoreBookPrintFile>
+	vlbProduct: DataLoader<string, VlbGetProductResponseData>
+}

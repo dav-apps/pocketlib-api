@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest"
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs"
-import { withPdfDocument } from "../../src/services/pdfService.js"
+import { withPdfDocument } from "../../src/utils/pdf.js"
 
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ getDocument: vi.fn() }))
 

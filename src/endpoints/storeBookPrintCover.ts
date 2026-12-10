@@ -1,6 +1,6 @@
 import { Express, Request, Response, raw } from "express"
 import cors from "cors"
-import { withPdfDocument } from "../services/pdfService.js"
+import { withPdfDocument } from "../utils/pdf.js"
 import { PrismaClient } from "../generated/prisma/client.js"
 import {
 	isSuccessStatusCode,
@@ -18,8 +18,8 @@ import {
 } from "../utils.js"
 import { storeBookPrintCoverTableId } from "../constants.js"
 import { apiErrors } from "../errors.js"
-import { validatePdfContentType } from "../services/validationService.js"
-import { invalidateCache } from "../services/cachingService.js"
+import { validatePdfContentType } from "../utils/validation.js"
+import { invalidateCache } from "../utils/caching.js"
 import type { AppDependencies } from "../appDependencies.js"
 
 async function uploadStoreBookPrintCover(

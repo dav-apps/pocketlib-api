@@ -1,10 +1,19 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi
+} from "vitest"
 import { randomUUID } from "node:crypto"
 import { createPrismaClient } from "../../src/prisma.js"
 import { createApp } from "../../src/app.js"
 import { testDependencies } from "../helpers/dependencies.js"
 import { clearBooks, seedBook } from "../helpers/books.js"
 import { getTestDatabaseUrl } from "../../scripts/test-database.mjs"
+import { listAuthors } from "../../src/resolvers/author.js"
 const prisma = createPrismaClient(getTestDatabaseUrl())
 const context = { ...testDependencies(), prisma }
 let app: Awaited<ReturnType<typeof createApp>>
@@ -13,6 +22,7 @@ let german: Awaited<ReturnType<typeof seedBook>>,
 	hidden: Awaited<ReturnType<typeof seedBook>>,
 	review: Awaited<ReturnType<typeof seedBook>>
 async function clean() {
+	await prisma.storeBookSeries.deleteMany()
 	await clearBooks(prisma)
 	await prisma.categoryName.deleteMany()
 	await prisma.category.deleteMany()
@@ -215,5 +225,141 @@ describe("catalog queries", () => {
 				}
 			]
 		})
+	})
+})
+
+describe("store book fields", () => {
+	it("loads the releases and covers of a listed page in batched queries", async () => {
+		const releases = vi.spyOn(prisma.storeBookRelease, "findMany")
+		const releaseLookups = vi.spyOn(prisma.storeBookRelease, "findFirst")
+		const covers = vi.spyOn(prisma.storeBookCover, "findMany")
+		const result = await execute(
+			"{ listStoreBooks { items { uuid title cover { uuid url } } } }"
+		)
+		const counts = [
+			releases.mock.calls.length,
+			releaseLookups.mock.calls.length,
+			covers.mock.calls.length
+		]
+		vi.restoreAllMocks()
+		expect(result.errors).toBeUndefined()
+		expect(result.data.listStoreBooks).toEqual({
+			items: [english, german].map(({ book, cover }) => ({
+				uuid: book.uuid,
+				title: expect.any(String),
+				cover: { uuid: cover.uuid, url: expect.any(String) }
+			}))
+		})
+		// One query for the list data, one for the cover fields
+		expect(counts).toEqual([2, 0, 1])
+	})
+
+	it("shows the categories of the published release, not of a newer draft", async () => {
+		const draftCategory = await prisma.category.create({
+			data: { uuid: randomUUID(), userId: 1n, key: "draft-only" }
+		})
+		await prisma.storeBookRelease.create({
+			data: {
+				uuid: randomUUID(),
+				userId: 42n,
+				storeBookId: german.book.id,
+				title: "Draft",
+				status: "unpublished",
+				categories: { connect: { id: draftCategory.id } }
+			}
+		})
+		const result = await execute(
+			`{ retrieveStoreBook(uuid: "${german.book.uuid}") { categories { total items { key } } } }`
+		)
+		expect(result.errors).toBeUndefined()
+		expect(result.data.retrieveStoreBook).toEqual({
+			categories: { total: 1, items: [{ key: "fiction" }] }
+		})
+	})
+
+	it("counts only the series of the book and applies limit and offset", async () => {
+		const { authorId } = await prisma.storeBookCollection.findUnique({
+			where: { id: german.book.collectionId }
+		})
+		// Created one after another, so the ids follow the names
+		const series = []
+		for (const name of ["First", "Second", "Other"])
+			series.push(
+				await prisma.storeBookSeries.create({
+					data: {
+						uuid: randomUUID(),
+						userId: 42n,
+						authorId,
+						name,
+						language: "de",
+						storeBooks:
+							name === "Other"
+								? undefined
+								: { connect: { id: german.book.id } }
+					}
+				})
+			)
+		const result = await execute(
+			`{ retrieveStoreBook(uuid: "${german.book.uuid}") { all: series { total items { name } } page: series(limit: 1, offset: 1) { total items { name } } } }`
+		)
+		expect(result.errors).toBeUndefined()
+		expect(result.data.retrieveStoreBook).toEqual({
+			all: {
+				total: 2,
+				items: [{ name: series[0].name }, { name: series[1].name }]
+			},
+			page: { total: 2, items: [{ name: series[1].name }] }
+		})
+	})
+
+	it("returns all releases by default and pages them when asked", async () => {
+		await prisma.storeBookRelease.create({
+			data: {
+				uuid: randomUUID(),
+				userId: 42n,
+				storeBookId: german.book.id,
+				title: "Second release",
+				status: "published",
+				publishedAt: new Date("2026-02-01")
+			}
+		})
+		const result = await execute(
+			`{ retrieveStoreBook(uuid: "${german.book.uuid}") { all: releases { total items { title } } page: releases(limit: 1, offset: 1) { total items { title } } } }`,
+			1
+		)
+		expect(result.errors).toBeUndefined()
+		expect(result.data.retrieveStoreBook).toEqual({
+			all: {
+				total: 2,
+				items: [{ title: "Second release" }, { title: "German story" }]
+			},
+			page: { total: 2, items: [{ title: "German story" }] }
+		})
+	})
+
+	it("returns no files for a book without any release", async () => {
+		await prisma.storeBookRelease.deleteMany({
+			where: { storeBookId: german.book.id }
+		})
+		const result = await execute(
+			`{ retrieveStoreBook(uuid: "${german.book.uuid}") { cover { uuid } file { uuid } printCover { uuid } printFile { uuid } categories { total } } }`
+		)
+		expect(result.errors).toBeUndefined()
+		expect(result.data.retrieveStoreBook).toEqual({
+			cover: null,
+			file: null,
+			printCover: null,
+			printFile: null,
+			categories: { total: 0 }
+		})
+	})
+
+	it("does not cache a random selection of authors", async () => {
+		const result = await listAuthors(null, { random: true, limit: 1 }, {
+			...context,
+			user: null
+		} as never)
+		expect(result.caching).toBe(false)
+		expect(result.data.items).toHaveLength(1)
 	})
 })

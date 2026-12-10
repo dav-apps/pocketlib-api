@@ -1,6 +1,7 @@
 import { VlbCollection } from "../generated/prisma/client.js"
 import validator from "validator"
-import { getProduct, getProducts } from "../services/vlbApiService.js"
+import { getProducts } from "../utils/vlbApi.js"
+import { getLoaders } from "../utils/loaders.js"
 import {
 	ResolverContext,
 	QueryResult,
@@ -11,7 +12,8 @@ import {
 import {
 	randomNumber,
 	loadVlbItem,
-	findVlbItemByVlbGetProductsResponseDataItem,
+	findVlbItems,
+	vlbProductFetcher,
 	findVlbAuthor,
 	findVlbCollections,
 	vlbLanguageToLanguage
@@ -40,7 +42,11 @@ export async function retrieveVlbItem(
 
 	return {
 		caching: true,
-		data: await loadVlbItem(context.prisma, vlbItem)
+		data: await loadVlbItem(
+			context.prisma,
+			vlbItem,
+			vlbProductFetcher(context)
+		)
 	}
 }
 
@@ -81,14 +87,7 @@ export async function listVlbItems(
 
 		total = result.totalElements
 
-		for (let product of result.content) {
-			items.push(
-				await findVlbItemByVlbGetProductsResponseDataItem(
-					context.prisma,
-					product
-				)
-			)
-		}
+		items = await findVlbItems(context, result.content)
 	} else if (args.vlbCollectionUuid != null) {
 		let where: any = { uuid: args.vlbCollectionUuid }
 
@@ -115,14 +114,7 @@ export async function listVlbItems(
 
 			total = result.totalElements
 
-			for (let product of result.content) {
-				items.push(
-					await findVlbItemByVlbGetProductsResponseDataItem(
-						context.prisma,
-						product
-					)
-				)
-			}
+			items = await findVlbItems(context, result.content)
 		}
 	} else if (args.vlbPublisherId != null) {
 		let result = await getProducts({
@@ -137,14 +129,7 @@ export async function listVlbItems(
 
 		total = result.totalElements
 
-		for (let product of result.content) {
-			items.push(
-				await findVlbItemByVlbGetProductsResponseDataItem(
-					context.prisma,
-					product
-				)
-			)
-		}
+		items = await findVlbItems(context, result.content)
 	} else if (args.vlbAuthorUuid != null) {
 		let where: any = { uuid: args.vlbAuthorUuid }
 
@@ -171,14 +156,7 @@ export async function listVlbItems(
 
 			total = result.totalElements
 
-			for (let product of result.content) {
-				items.push(
-					await findVlbItemByVlbGetProductsResponseDataItem(
-						context.prisma,
-						product
-					)
-				)
-			}
+			items = await findVlbItems(context, result.content)
 		}
 	} else {
 		let [count, items2] = await context.prisma.$transaction([
@@ -191,9 +169,10 @@ export async function listVlbItems(
 
 		total = count
 
-		for (let item of items2) {
-			items.push(await loadVlbItem(context.prisma, item))
-		}
+		const fetchProduct = vlbProductFetcher(context)
+		items = await Promise.all(
+			items2.map(item => loadVlbItem(context.prisma, item, fetchProduct))
+		)
 	}
 
 	return {
@@ -210,7 +189,7 @@ export async function description(
 	args: any,
 	context: ResolverContext
 ): Promise<QueryResult<string>> {
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -227,7 +206,11 @@ export async function description(
 	}
 }
 
-export async function language(vlbItem: VlbItem): Promise<QueryResult<string>> {
+export async function language(
+	vlbItem: VlbItem,
+	args: any,
+	context: ResolverContext
+): Promise<QueryResult<string>> {
 	if (vlbItem.language != null) {
 		return {
 			caching: true,
@@ -235,7 +218,7 @@ export async function language(vlbItem: VlbItem): Promise<QueryResult<string>> {
 		}
 	}
 
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -253,7 +236,9 @@ export async function language(vlbItem: VlbItem): Promise<QueryResult<string>> {
 }
 
 export async function publicationDate(
-	vlbItem: VlbItem
+	vlbItem: VlbItem,
+	args: any,
+	context: ResolverContext
 ): Promise<QueryResult<string>> {
 	if (vlbItem.publicationDate != null) {
 		return {
@@ -262,7 +247,7 @@ export async function publicationDate(
 		}
 	}
 
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -278,7 +263,9 @@ export async function publicationDate(
 }
 
 export async function pageCount(
-	vlbItem: VlbItem
+	vlbItem: VlbItem,
+	args: any,
+	context: ResolverContext
 ): Promise<QueryResult<number>> {
 	if (vlbItem.pageCount != null) {
 		return {
@@ -287,7 +274,7 @@ export async function pageCount(
 		}
 	}
 
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -303,7 +290,9 @@ export async function pageCount(
 }
 
 export async function publisher(
-	vlbItem: VlbItem
+	vlbItem: VlbItem,
+	args: any,
+	context: ResolverContext
 ): Promise<QueryResult<VlbPublisher>> {
 	if (vlbItem.publisher != null) {
 		return {
@@ -312,7 +301,7 @@ export async function publisher(
 		}
 	}
 
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -361,7 +350,7 @@ export async function author(
 		}
 	}
 
-	let result = await getProduct(vlbItem.mvbId)
+	let result = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (result == null) {
 		return {
@@ -390,7 +379,7 @@ export async function collections(
 		}
 	}
 
-	let item = await getProduct(vlbItem.mvbId)
+	let item = await getLoaders(context).vlbProduct.load(vlbItem.mvbId)
 
 	if (item == null) {
 		return {
