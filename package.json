@@ -40,7 +40,7 @@
 		"canvas": "^3.2.3",
 		"cors": "^2.8.6",
 		"dataloader": "^2.2.3",
-		"dav-js": "github:dav-apps/dav-js#v3.2.3",
+		"dav-js": "github:dav-apps/dav-js#v3.7.2",
 		"dotenv": "^17.4.2",
 		"express": "^5.2.1",
 		"graphql": "^16.14.2",

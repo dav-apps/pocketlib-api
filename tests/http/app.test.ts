@@ -66,6 +66,7 @@ describe("application HTTP boundary", () => {
 			id: 42,
 			email: "reader@example.test",
 			firstName: "Reader",
+			hasPassword: true,
 			confirmed: true,
 			totalStorage: 0,
 			usedStorage: 0,
