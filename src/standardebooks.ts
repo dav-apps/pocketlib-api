@@ -20,12 +20,13 @@ import {
 	getTableObjectFileCdnUrl,
 	downloadFile
 } from "./utils.js"
-import { appId } from "./constants.js"
+import { apiBaseUrlProduction, appId } from "./constants.js"
 
 //#region Constants
 const prisma = createPrismaClient()
 const perPage = 12
-const apiBaseUrl = "http://localhost:4001"
+const apiBaseUrl =
+	process.env.ENV == "production" ? apiBaseUrlProduction : "http://localhost:4001"
 const baseUrl = "https://standardebooks.org"
 //#endregion
 
