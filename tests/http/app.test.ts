@@ -62,23 +62,25 @@ describe("application HTTP boundary", () => {
 		expect(dependencies.prisma.publisher.findFirst).not.toHaveBeenCalled()
 	})
 	it("builds the resolver context from the authenticated DAV user", async () => {
-		vi.mocked(UsersController.retrieveUser).mockReset().mockResolvedValue({
-			id: 42,
-			email: "reader@example.test",
-			firstName: "Reader",
-			hasPassword: true,
-			confirmed: true,
-			totalStorage: 0,
-			usedStorage: 0,
-			stripeCustomerId: null,
-			plan: Plan.Free,
-			subscriptionStatus: null,
-			periodEnd: null,
-			dev: null,
-			provider: null,
-			profileImage: null,
-			apps: { total: 0, items: [] }
-		})
+		vi.mocked(UsersController.retrieveUser)
+			.mockReset()
+			.mockResolvedValue({
+				id: 42,
+				email: "reader@example.test",
+				firstName: "Reader",
+				hasPassword: true,
+				confirmed: true,
+				totalStorage: 0,
+				usedStorage: 0,
+				stripeCustomerId: null,
+				plan: Plan.Free,
+				subscriptionStatus: null,
+				periodEnd: null,
+				dev: null,
+				provider: null,
+				profileImage: null,
+				apps: { total: 0, items: [] }
+			})
 		const { app, dependencies } = await setup()
 		vi.mocked(dependencies.prisma.publisher.findFirst).mockResolvedValue({
 			id: 1n,
@@ -121,6 +123,26 @@ describe("application HTTP boundary", () => {
 		expect(response.body.code).toBe("NOT_AUTHENTICATED")
 		expect(dependencies.prisma.publisher.findFirst).not.toHaveBeenCalled()
 	})
+	it.each(["post", "put"] as const)(
+		"handles DAV webhooks sent with %s",
+		async method => {
+			const { app } = await setup()
+			const send = (key: string, type: string) =>
+				request(app)
+					[method]("/webhooks/dav")
+					.set("Authorization", key)
+					.send({ type })
+			const accepted = await send("test-webhook-key", "test.ignored")
+			expect(accepted.status).toBe(200)
+			// An order without uuid is rejected by the webhook, not by GraphQL.
+			const invalid = await send("test-webhook-key", "order.completed")
+			expect(invalid.status).toBe(400)
+			expect(invalid.text).toBe("Bad Request")
+			const unauthorized = await send("wrong-key", "test.ignored")
+			expect(unauthorized.status).toBe(400)
+			expect(unauthorized.text).toBe("Bad Request")
+		}
+	)
 	it("uses the injected webhook key independently for each app", async () => {
 		const first = await setup()
 		const second = await createApp({

@@ -159,7 +159,10 @@ export function setup(
 		"prisma" | "stripe" | "resend" | "webhookKey"
 	>
 ) {
-	app.put("/webhooks/dav", json(), cors(), (req, res) =>
+	const handler = (req: Request, res: Response) =>
 		davWebhook(req, res, dependencies).catch(() => res.sendStatus(502))
-	)
+
+	// dav-api sends order.completed with POST and payment_intent_succeeded with PUT
+	app.post("/webhooks/dav", json(), cors(), handler)
+	app.put("/webhooks/dav", json(), cors(), handler)
 }
