@@ -25,6 +25,10 @@ async function setup() {
 }
 
 describe("application HTTP boundary", () => {
+	it("responds to GET /health without authentication", async () => {
+		const { app } = await setup()
+		await request(app).get("/health").expect(200, "OK")
+	})
 	it("creates a working GraphQL app without opening a listener", async () => {
 		const { app, httpServer } = await setup()
 		expect(httpServer.listening).toBe(false)

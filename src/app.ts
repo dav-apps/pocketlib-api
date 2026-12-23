@@ -48,6 +48,10 @@ export async function createApp(dependencies: AppDependencies) {
 	})
 	await server.start()
 
+	app.get("/health", (_req, res) => {
+		res.sendStatus(200)
+	})
+
 	publisherLogoSetup(app, dependencies)
 	authorProfileImageSetup(app, dependencies)
 	storeBookCoverSetup(app, dependencies)
